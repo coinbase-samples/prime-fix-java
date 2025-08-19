@@ -2,7 +2,7 @@
 
 ## Introduction
 This repository contains a lightweight Java-based FIX client that connects to Coinbase Prime's FIX gateway. It provides an interactive REPL to:
-- Create new orders (Market, Limit, VWAP/TWAP)
+- Create new orders (Market, Limit, VWAP)
 - Look up existing orders (using a local `orders.json` cache)  
 - Cancel orders
 
@@ -11,7 +11,7 @@ Under the hood, [QuickFIX/J](https://www.quickfixj.org/) is used to handle FIX m
 ## Prerequisites
 - **Java 17+** installed (https://adoptium.net/)
 - **Maven 3.6+** for building (https://maven.apache.org/)
-- A valid **Coinbase Prime service account certificate** (PEM format) with private key
+- A valid **Coinbase Prime account ** with readwrite API key credentials
 - A CA certificate bundle (e.g., `system-roots.pem`) to validate the TLS connection
 
 ---
@@ -76,11 +76,6 @@ Or with the compiled JAR:
 java -jar target/prime-fix-java-1.0.0.jar
 ```
 
-You can optionally specify a custom configuration file:
-```bash
-java -jar target/prime-fix-java-1.0.0.jar path/to/custom-fix.cfg
-```
-
 On successful FIX Logon, you'll see:
 ```bash
 ✓ FIX logon SessionID[YOUR_SENDER->COIN]
@@ -121,7 +116,7 @@ FIX> new BTC-USD LIMIT BUY BASE 0.1 30000
 FIX> new BTC-USD LIMIT BUY QUOTE 3000 30000
 ```
 
-**VWAP/TWAP Orders:**
+**VWAP Orders:**
 You can specify VWAP orders with various combinations of optional parameters:
 
 ```bash
@@ -182,63 +177,3 @@ FIX> version    # Show application version
 FIX> help       # Show command help
 FIX> exit       # Exit the application
 ```
-
-## 6. Development
-
-### Project Structure
-```
-src/main/java/com/coinbase/prime/fix/
-├── Main.java                     # Application entry point
-├── builder/
-│   └── MessageBuilder.java       # FIX message construction
-├── constants/
-│   └── FixConstants.java         # FIX protocol constants
-├── formatter/
-│   ├── FixMessageFormatter.java  # Table formatting for FIX messages
-│   └── TableLogFactory.java      # QuickFIX/J logging integration
-├── model/
-│   └── OrderInfo.java            # Order data model
-├── repl/
-│   ├── CommandHandler.java       # Command processing logic
-│   └── FixRepl.java              # Interactive REPL interface
-├── session/
-│   ├── OrderCache.java           # JSON order persistence
-│   └── PrimeFixApplication.java  # QuickFIX/J Application implementation
-└── utils/
-    ├── FixUtils.java             # FIX utility functions
-    ├── SettingsLoader.java       # Configuration loading
-    └── VersionInfo.java          # Version management
-```
-
-### Running Tests
-```bash
-mvn test
-```
-
-### Building Distribution
-```bash
-mvn clean package
-```
-
-This creates a shaded JAR with all dependencies in `target/prime-fix-java-1.0.0.jar`.
-
-## 7. Troubleshooting
-
-### Connection Issues
-- Verify your `fix.cfg` has the correct `SenderCompID` matching your service account
-- Ensure your CA certificate file path is correct and readable
-- Check that all required environment variables are set
-
-### Authentication Issues
-- Verify your API credentials are correct
-- Ensure the `PASSPHRASE` matches your API key configuration
-- Check that your service account has FIX API permissions
-
-### Order Issues
-- Check the `orders.json` file for cached order information
-- Verify symbol format matches Prime's requirements (e.g., "BTC-USD")
-- Ensure quantity and price values are valid numbers
-
-## 8. License
-
-Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
