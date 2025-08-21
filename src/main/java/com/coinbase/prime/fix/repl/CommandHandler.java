@@ -116,7 +116,11 @@ public class CommandHandler {
                 vwapParams
             );
             
-            Session.sendToTarget(message, application.getSessionId());
+            if (application.getSessionId() != null) {
+                Session.sendToTarget(message, application.getSessionId());
+            } else {
+                System.out.println("error: no active session");
+            }
         } catch (Exception e) {
             System.out.printf("Error building order: %s%n", e.getMessage());
         }
@@ -164,7 +168,11 @@ public class CommandHandler {
                 application.getTargetCompId()
             );
             
-            Session.sendToTarget(message, application.getSessionId());
+            if (application.getSessionId() != null) {
+                Session.sendToTarget(message, application.getSessionId());
+            } else {
+                System.out.println("error: no active session");
+            }
         } catch (Exception e) {
             System.out.printf("Error building status request: %s%n", e.getMessage());
         }
@@ -200,7 +208,11 @@ public class CommandHandler {
                 application.getTargetCompId()
             );
             
-            Session.sendToTarget(message, application.getSessionId());
+            if (application.getSessionId() != null) {
+                Session.sendToTarget(message, application.getSessionId());
+            } else {
+                System.out.println("error: no active session");
+            }
         } catch (Exception e) {
             System.out.printf("Error building cancel request: %s%n", e.getMessage());
         }
@@ -216,12 +228,13 @@ public class CommandHandler {
             }
 
             for (OrderInfo order : orders.values()) {
+                String qtyDisplay = order.getQuantity() + (order.getQuantityType() != null ? " " + order.getQuantityType() : "");
                 System.out.printf("%-20s → %s (%s %s %s)%n",
                     order.getClOrdId(),
                     order.getOrderId(),
                     order.getSide(),
                     order.getSymbol(),
-                    order.getQuantity());
+                    qtyDisplay);
             }
         } finally {
             application.getOrdersLock().readLock().unlock();

@@ -16,6 +16,8 @@
 
 package com.coinbase.prime.fix;
 
+import com.coinbase.prime.fix.constants.FixConstants;
+import com.coinbase.prime.fix.model.PrimeFixConfig;
 import com.coinbase.prime.fix.repl.FixRepl;
 import com.coinbase.prime.fix.session.PrimeFixApplication;
 import com.coinbase.prime.fix.session.RawLogFactory;
@@ -37,68 +39,75 @@ public class Main {
         System.out.println();
 
         try {
-            String accessKey = getRequiredEnv("ACCESS_KEY");
-            String signingKey = getRequiredEnv("SIGNING_KEY");
-            String passphrase = getRequiredEnv("PASSPHRASE");
-            String svcAccountId = getRequiredEnv("SVC_ACCOUNT_ID");
-            String targetCompId = getEnvOrDefault("TARGET_COMP_ID", "COIN");
-            String portfolioId = getRequiredEnv("PORTFOLIO_ID");
-
+            PrimeFixConfig config = PrimeFixConfig.fromEnvironment();
             String configFile = args.length > 0 ? args[0] : DEFAULT_CONFIG_FILE;
             SessionSettings settings = SettingsLoader.loadSettings(configFile);
 
-            PrimeFixApplication application = new PrimeFixApplication(
-                    accessKey, signingKey, passphrase,
-                    svcAccountId, targetCompId, portfolioId
-            );
+            try (PrimeFixApplication application = new PrimeFixApplication(config)) {
+                MessageStoreFactory storeFactory = new FileStoreFactory(settings);
+                LogFactory logFactory = new RawLogFactory();
+                MessageFactory messageFactory = new DefaultMessageFactory();
 
-            MessageStoreFactory storeFactory = new FileStoreFactory(settings);
-            LogFactory logFactory = new RawLogFactory();
-            MessageFactory messageFactory = new DefaultMessageFactory();
+                Initiator initiator = new SocketInitiator(
+                        application, storeFactory, settings, logFactory, messageFactory
+                );
 
-            Initiator initiator = new SocketInitiator(
-                    application, storeFactory, settings, logFactory, messageFactory
-            );
+                logger.info("Starting FIX initiator");
+                initiator.start();
 
-            logger.info("Starting FIX initiator");
-            initiator.start();
+                FixRepl repl = new FixRepl(application);
 
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                logger.info("Shutting down FIX client");
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    logger.info("Shutting down FIX client");
+                    repl.stop();
+                    initiator.stop();
+                }));
+
+                System.out.println("Waiting for FIX connection...");
+
+                boolean connected = false;
+                int attempts = 0;
+                while (!connected && attempts < FixConstants.MAX_CONNECTION_ATTEMPTS) {
+                    try {
+                        Thread.sleep(FixConstants.CONNECTION_RETRY_DELAY_MS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    attempts++;
+                    
+                    if (application.getSessionId() != null) {
+                        Session session = Session.lookupSession(application.getSessionId());
+                        if (session != null && session.isLoggedOn()) {
+                            System.out.println("Connected and logged on to Coinbase Prime");
+                            System.out.println("Session ID: " + application.getSessionId());
+                            connected = true;
+                            break;
+                        } else {
+                            System.out.printf("Attempt %d/%d: Session exists but not logged on yet...%n", 
+                                            attempts, FixConstants.MAX_CONNECTION_ATTEMPTS);
+                        }
+                    } else {
+                        System.out.printf("Attempt %d/%d: No session yet...%n", 
+                                        attempts, FixConstants.MAX_CONNECTION_ATTEMPTS);
+                    }
+                }
+
+                if (!connected) {
+                    System.out.printf("Connection failed after %d seconds%n", FixConstants.CONNECTION_TIMEOUT_SECONDS);
+                    System.exit(1);
+                }
+
+                System.out.println("Connection verified! Starting interactive REPL...");
+                repl.start();
+
                 initiator.stop();
-            }));
-
-            FixRepl repl = new FixRepl(application);
-            repl.start();
-
-            initiator.stop();
+            }
 
         } catch (Exception e) {
             logger.error("Failed to start FIX client", e);
             System.err.println("Error: " + e.getMessage());
             System.exit(1);
         }
-    }
-
-    private static String getRequiredEnv(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.trim().isEmpty()) {
-            System.err.printf("Error: Required environment variable %s is not set%n", name);
-            System.err.println("Required environment variables:");
-            System.err.println("  ACCESS_KEY - Your API access key");
-            System.err.println("  SIGNING_KEY - Your API secret key");
-            System.err.println("  PASSPHRASE - Your API passphrase");
-            System.err.println("  SVC_ACCOUNT_ID - Your service account ID");
-            System.err.println("  PORTFOLIO_ID - Your portfolio ID");
-            System.err.println("Optional environment variables:");
-            System.err.println("  TARGET_COMP_ID - Target company ID (default: COIN)");
-            System.exit(1);
-        }
-        return value.trim();
-    }
-
-    private static String getEnvOrDefault(String name, String defaultValue) {
-        String value = System.getenv(name);
-        return (value != null && !value.trim().isEmpty()) ? value.trim() : defaultValue;
     }
 }

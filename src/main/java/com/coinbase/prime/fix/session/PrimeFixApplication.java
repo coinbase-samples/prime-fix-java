@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-public class PrimeFixApplication implements Application {
+public class PrimeFixApplication implements Application, AutoCloseable {
     
     private static final Logger logger = LoggerFactory.getLogger(PrimeFixApplication.class);
     private static final SimpleDateFormat FIX_DATE_FORMAT;
@@ -55,14 +55,15 @@ public class PrimeFixApplication implements Application {
     private final ReadWriteLock ordersLock;
     private final OrderCache orderCache;
 
-    public PrimeFixApplication(String apiKey, String apiSecret, String passphrase,
-                              String senderCompId, String targetCompId, String portfolioId) {
-        this.apiKey = apiKey;
-        this.apiSecret = apiSecret;
-        this.passphrase = passphrase;
-        this.senderCompId = senderCompId;
-        this.targetCompId = targetCompId;
-        this.portfolioId = portfolioId;
+    public PrimeFixApplication(com.coinbase.prime.fix.model.PrimeFixConfig config) {
+        config.validate();
+        
+        this.apiKey = config.getAccessKey();
+        this.apiSecret = config.getSigningKey();
+        this.passphrase = config.getPassphrase();
+        this.senderCompId = config.getSvcAccountId();
+        this.targetCompId = config.getTargetCompId();
+        this.portfolioId = config.getPortfolioId();
         
         this.orders = new ConcurrentHashMap<>();
         this.ordersLock = new ReentrantReadWriteLock();
@@ -82,7 +83,7 @@ public class PrimeFixApplication implements Application {
         
         try {
             orderCache.loadOrders(orders);
-            logger.info("Loaded cached orders");
+            logger.info("Order cache loaded successfully with {} entries", orders.size());
         } catch (Exception e) {
             logger.warn("Failed to load order cache: {}", e.getMessage());
         }
@@ -105,7 +106,6 @@ public class PrimeFixApplication implements Application {
         try {
             String msgType = message.getHeader().getString(MsgType.FIELD);
             if (FixConstants.MSG_TYPE_LOGON.equals(msgType)) {
-                // Use the SendingTime that QuickFIX already set in the header
                 String timestamp = message.getHeader().getString(SendingTime.FIELD);
                 MessageBuilder.buildLogon(message, timestamp, apiKey, apiSecret, 
                                         passphrase, targetCompId, portfolioId);
@@ -117,6 +117,60 @@ public class PrimeFixApplication implements Application {
 
     @Override
     public void toApp(Message message, SessionID sessionId) throws DoNotSend {
+        try {
+            String msgType = message.getHeader().getString(MsgType.FIELD);
+            
+            if (FixConstants.MSG_TYPE_NEW.equals(msgType)) {
+                String clOrdId = FixUtils.getString(message, FixConstants.TAG_CL_ORD_ID);
+                String symbol = FixUtils.getString(message, FixConstants.TAG_SYMBOL);
+                String sideValue = FixUtils.getString(message, FixConstants.TAG_SIDE);
+                String quantity = "";
+                String quantityType = "";
+                
+                try {
+                    quantity = String.valueOf(message.getDecimal(FixConstants.TAG_ORDER_QTY));
+                    quantityType = FixConstants.QTY_TYPE_BASE;
+                } catch (Exception e) {
+                    try {
+                        quantity = String.valueOf(message.getDecimal(FixConstants.TAG_CASH_ORDER_QTY));
+                        quantityType = FixConstants.QTY_TYPE_QUOTE;
+                    } catch (Exception e2) {
+                        quantity = "0";
+                        quantityType = FixConstants.QTY_TYPE_BASE; // default
+                    }
+                }
+
+                String limitPrice = "";
+                String orderType = FixConstants.ORD_TYPE_MARKET;
+                try {
+                    limitPrice = String.valueOf(message.getDecimal(FixConstants.TAG_PRICE));
+                    orderType = FixConstants.ORD_TYPE_LIMIT;
+                } catch (Exception e) {
+                    try {
+                        String strategy = FixUtils.getString(message, FixConstants.TAG_TARGET_STRATEGY);
+                        if (FixConstants.TARGET_STRATEGY_VWAP.equals(strategy)) {
+                            orderType = FixConstants.ORD_TYPE_VWAP;
+                        }
+                    } catch (Exception e2) {
+                    }
+                }
+
+                String side = "1".equals(sideValue) ? FixConstants.SIDE_BUY : FixConstants.SIDE_SELL;
+
+                OrderInfo orderInfo = new OrderInfo(clOrdId, "", side, symbol, quantity, limitPrice, quantityType, orderType);
+                
+                ordersLock.writeLock().lock();
+                try {
+                    orders.put(clOrdId, orderInfo);
+                    orderCache.saveOrders(orders);
+                    logger.info("⇡ cached new order {} ({} {} {} {})", clOrdId, side, symbol, quantity, quantityType);
+                } finally {
+                    ordersLock.writeLock().unlock();
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error processing outgoing message", e);
+        }
     }
 
     @Override
@@ -132,39 +186,43 @@ public class PrimeFixApplication implements Application {
     }
 
     private void handleExecutionReport(Message message) {
-        OrderInfo orderInfo = new OrderInfo();
-        orderInfo.setClOrdId(FixUtils.getString(message, FixConstants.TAG_CL_ORD_ID));
-        orderInfo.setOrderId(FixUtils.getString(message, FixConstants.TAG_ORDER_ID));
-        orderInfo.setSide(FixUtils.getString(message, FixConstants.TAG_SIDE));
-        orderInfo.setSymbol(FixUtils.getString(message, FixConstants.TAG_SYMBOL));
-        orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_ORDER_QTY));
-        orderInfo.setLimitPrice(FixUtils.getString(message, FixConstants.TAG_PRICE));
-
-        // If OrderQty is empty, try CashOrderQty
-        if (orderInfo.getQuantity() == null || orderInfo.getQuantity().isEmpty()) {
-            orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_CASH_ORDER_QTY));
-        }
-
-        if (orderInfo.getClOrdId() == null || orderInfo.getClOrdId().isEmpty()) {
+        String clOrdId = FixUtils.getString(message, FixConstants.TAG_CL_ORD_ID);
+        
+        if (clOrdId == null || clOrdId.isEmpty()) {
+            logger.warn("Ignoring execution report with missing ClOrdId");
             return;
         }
+        
+        String orderId = FixUtils.getString(message, FixConstants.TAG_ORDER_ID);
 
         ordersLock.writeLock().lock();
         try {
-            OrderInfo existing = orders.get(orderInfo.getClOrdId());
-            boolean shouldUpdate = existing == null || 
-                                 (existing.getOrderId() == null || existing.getOrderId().isEmpty()) && 
-                                 (orderInfo.getOrderId() != null && !orderInfo.getOrderId().isEmpty());
-
-            if (shouldUpdate) {
-                if (orderInfo.getOrderId() == null || orderInfo.getOrderId().isEmpty()) {
-                    if (existing != null) {
-                        orderInfo.setOrderId(existing.getOrderId());
-                    }
-                }
-                orders.put(orderInfo.getClOrdId(), orderInfo);
+            OrderInfo existing = orders.get(clOrdId);
+            
+            if (existing != null && (orderId != null && !orderId.isEmpty())) {
+                existing.setOrderId(orderId);
                 orderCache.saveOrders(orders);
-                logger.info("⇡ cached/updated {} (OrderId {})", orderInfo.getClOrdId(), orderInfo.getOrderId());
+                logger.info("⇡ updated OrderId for {} -> {}", clOrdId, orderId);
+            } else if (existing == null) {
+                OrderInfo orderInfo = new OrderInfo();
+                orderInfo.setClOrdId(clOrdId);
+                orderInfo.setOrderId(orderId);
+                orderInfo.setSide(FixUtils.getString(message, FixConstants.TAG_SIDE));
+                orderInfo.setSymbol(FixUtils.getString(message, FixConstants.TAG_SYMBOL));
+                orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_ORDER_QTY));
+                orderInfo.setLimitPrice(FixUtils.getString(message, FixConstants.TAG_PRICE));
+
+                // If OrderQty is empty, try CashOrderQty and set quantityType
+                if (orderInfo.getQuantity() == null || orderInfo.getQuantity().isEmpty()) {
+                    orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_CASH_ORDER_QTY));
+                    orderInfo.setQuantityType(FixConstants.QTY_TYPE_QUOTE);
+                } else {
+                    orderInfo.setQuantityType(FixConstants.QTY_TYPE_BASE);
+                }
+
+                orders.put(clOrdId, orderInfo);
+                orderCache.saveOrders(orders);
+                logger.info("⇡ cached from exec report {} (OrderId {})", clOrdId, orderId);
             }
         } catch (Exception e) {
             logger.error("Error handling execution report", e);
@@ -195,5 +253,15 @@ public class PrimeFixApplication implements Application {
 
     public String getPortfolioId() {
         return portfolioId;
+    }
+
+    @Override
+    public void close() {
+        try {
+            orderCache.saveOrders(orders);
+            logger.info("Orders saved during application cleanup");
+        } catch (Exception e) {
+            logger.warn("Failed to save orders during cleanup: {}", e.getMessage());
+        }
     }
 }

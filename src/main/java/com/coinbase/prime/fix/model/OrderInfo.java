@@ -40,6 +40,12 @@ public class OrderInfo {
     @JsonProperty("limitPrice")
     private String limitPrice;
     
+    @JsonProperty("quantityType")
+    private String quantityType;
+    
+    @JsonProperty("orderType")
+    private String orderType;
+    
     @JsonProperty("startTime")
     private String startTime;
     
@@ -60,6 +66,18 @@ public class OrderInfo {
         this.symbol = symbol;
         this.quantity = quantity;
         this.limitPrice = limitPrice;
+    }
+
+    public OrderInfo(String clOrdId, String orderId, String side, String symbol, 
+                     String quantity, String limitPrice, String quantityType, String orderType) {
+        this.clOrdId = clOrdId;
+        this.orderId = orderId;
+        this.side = side;
+        this.symbol = symbol;
+        this.quantity = quantity;
+        this.limitPrice = limitPrice;
+        this.quantityType = quantityType;
+        this.orderType = orderType;
     }
 
     public String getClOrdId() {
@@ -134,9 +152,25 @@ public class OrderInfo {
         this.participationRate = participationRate;
     }
 
+    public String getQuantityType() {
+        return quantityType;
+    }
+
+    public void setQuantityType(String quantityType) {
+        this.quantityType = quantityType;
+    }
+
+    public String getOrderType() {
+        return orderType;
+    }
+
+    public void setOrderType(String orderType) {
+        this.orderType = orderType;
+    }
+
     @Override
     public String toString() {
-        return String.format("OrderInfo{clOrdId='%s', orderId='%s', side='%s', symbol='%s', quantity='%s'}",
-                clOrdId, orderId, side, symbol, quantity);
+        return String.format("OrderInfo{clOrdId='%s', orderId='%s', side='%s', symbol='%s', quantity='%s', qtyType='%s'}",
+                clOrdId, orderId, side, symbol, quantity, quantityType);
     }
 }

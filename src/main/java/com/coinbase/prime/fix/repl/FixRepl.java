@@ -65,11 +65,15 @@ public class FixRepl {
             }
         }
         
+        cleanup();
         logger.info("FIX REPL stopped");
     }
 
     public void stop() {
         running = false;
+    }
+    
+    public void cleanup() {
         try {
             reader.close();
         } catch (IOException e) {
@@ -122,25 +126,27 @@ public class FixRepl {
     }
 
     private void showHelp() {
-        System.out.println("Available commands:");
-        System.out.println("  new <symbol> <MARKET|LIMIT|VWAP> <BUY|SELL> <BASE|QUOTE> <qty> [price] [start_time] [participation_rate] [expire_time]");
-        System.out.println("      Create a new order");
-        System.out.println("  status <ClOrdId> [OrderId] [Side] [Symbol]");
-        System.out.println("      Request order status");
-        System.out.println("  cancel <ClOrdId>");
-        System.out.println("      Cancel an existing order");
-        System.out.println("  list");
-        System.out.println("      List all cached orders");
-        System.out.println("  version");
-        System.out.println("      Show application version");
-        System.out.println("  help");
-        System.out.println("      Show this help message");
-        System.out.println("  exit");
-        System.out.println("      Exit the application");
-        System.out.println();
-        System.out.println("Order Examples:");
-        System.out.println("  Market buy 0.1 BTC: new BTC-USD MARKET BUY BASE 0.1");
-        System.out.println("  Limit buy $1000 of BTC at $30000: new BTC-USD LIMIT BUY QUOTE 1000 30000");
-        System.out.println("  VWAP buy 1 BTC: new BTC-USD VWAP BUY BASE 1.0 50000 2025-08-01T10:00:00Z 0.1 2025-08-01T16:00:00Z");
+        System.out.println("""
+                Available commands:
+                  new <symbol> <MARKET|LIMIT|VWAP> <BUY|SELL> <BASE|QUOTE> <qty> [price] [start_time] [participation_rate] [expire_time]
+                      Create a new order
+                  status <ClOrdId> [OrderId] [Side] [Symbol]
+                      Request order status
+                  cancel <ClOrdId>
+                      Cancel an existing order
+                  list
+                      List all cached orders
+                  version
+                      Show application version
+                  help
+                      Show this help message
+                  exit
+                      Exit the application
+                
+                Order Examples:
+                  Market buy 0.1 BTC: new BTC-USD MARKET BUY BASE 0.1
+                  Limit buy $1000 of BTC at $30000: new BTC-USD LIMIT BUY QUOTE 1000 30000
+                  VWAP buy 1 BTC: new BTC-USD VWAP BUY BASE 1.0 50000 2025-08-01T10:00:00Z 0.1 2025-08-01T16:00:00Z
+                """);
     }
 }

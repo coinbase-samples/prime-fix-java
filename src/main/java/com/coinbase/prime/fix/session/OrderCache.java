@@ -16,6 +16,7 @@
 
 package com.coinbase.prime.fix.session;
 
+import com.coinbase.prime.fix.constants.FixConstants;
 import com.coinbase.prime.fix.model.OrderInfo;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OrderCache {
     
     private static final Logger logger = LoggerFactory.getLogger(OrderCache.class);
-    private static final String ORDER_FILE = "orders.json";
+    private static final String ORDER_FILE = FixConstants.ORDER_CACHE_FILE;
     
     private final ObjectMapper objectMapper;
 

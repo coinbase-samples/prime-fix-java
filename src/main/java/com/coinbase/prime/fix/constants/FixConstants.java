@@ -93,6 +93,14 @@ public final class FixConstants {
     public static final String QTY_TYPE_BASE = "BASE";
     public static final String QTY_TYPE_QUOTE = "QUOTE";
 
+    // Connection and timeout settings
+    public static final int CONNECTION_TIMEOUT_SECONDS = 30;
+    public static final int CONNECTION_RETRY_DELAY_MS = 1000;
+    public static final int MAX_CONNECTION_ATTEMPTS = 30;
+
+    // File paths
+    public static final String ORDER_CACHE_FILE = "orders.json";
+
     private FixConstants() {
         // Utility class - prevent instantiation
     }

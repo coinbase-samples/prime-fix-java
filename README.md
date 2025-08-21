@@ -11,8 +11,7 @@ Under the hood, [QuickFIX/J](https://www.quickfixj.org/) is used to handle FIX m
 ## Prerequisites
 - **Java 17+** installed (https://adoptium.net/)
 - **Maven 3.6+** for building (https://maven.apache.org/)
-- A valid **Coinbase Prime account ** with readwrite API key credentials
-- A CA certificate bundle (e.g., `system-roots.pem`) to validate the TLS connection
+- A valid **Coinbase Prime account ** with read-write API key credentials
 
 ---
 
@@ -59,7 +58,6 @@ Your Java FIX client requires environment variables to sign the FIX Logon. Set t
 export ACCESS_KEY="your_api_access_key"
 export SIGNING_KEY="your_api_secret_key"
 export PASSPHRASE="your_api_passphrase"
-export TARGET_COMP_ID="COIN"
 export PORTFOLIO_ID="your_portfolio_id"
 export SVC_ACCOUNT_ID="your_service_account_id"
 ```

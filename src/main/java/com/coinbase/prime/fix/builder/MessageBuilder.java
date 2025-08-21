@@ -144,8 +144,22 @@ public final class MessageBuilder {
         message.setField(new ClOrdID(cancelClOrdId));
         message.setField(new OrigClOrdID(orderInfo.getClOrdId()));
         message.setField(new OrderID(orderInfo.getOrderId()));
-        message.setField(new OrderQty(Double.parseDouble(orderInfo.getQuantity())));
-        message.setField(new Side(orderInfo.getSide().charAt(0)));
+        
+        if (FixConstants.QTY_TYPE_QUOTE.equals(orderInfo.getQuantityType())) {
+            message.setField(new CashOrderQty(Double.parseDouble(orderInfo.getQuantity())));
+        } else {
+            message.setField(new OrderQty(Double.parseDouble(orderInfo.getQuantity())));
+        }
+        
+        char sideChar;
+        if (FixConstants.SIDE_BUY.equals(orderInfo.getSide())) {
+            sideChar = FixConstants.SIDE_BUY_FIX;
+        } else if (FixConstants.SIDE_SELL.equals(orderInfo.getSide())) {
+            sideChar = FixConstants.SIDE_SELL_FIX;
+        } else {
+            sideChar = orderInfo.getSide().charAt(0);
+        }
+        message.setField(new Side(sideChar));
         message.setField(new Symbol(orderInfo.getSymbol()));
 
         return message;
