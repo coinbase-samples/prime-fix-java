@@ -21,14 +21,33 @@ import com.coinbase.prime.fix.constants.FixConstants;
 import com.coinbase.prime.fix.model.OrderInfo;
 import com.coinbase.prime.fix.session.PrimeFixApplication;
 import com.coinbase.prime.fix.utils.FixUtils;
-import com.coinbase.prime.fix.utils.VersionInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import quickfix.Message;
 import quickfix.Session;
 
 import java.util.Arrays;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashMap;
 
 public class CommandHandler {
+    
+    private static final Logger logger = LoggerFactory.getLogger(CommandHandler.class);
+    
+    private static final int COMMAND_INDEX = 0;
+    
+    private static final int NEW_SYMBOL_INDEX = 1;
+    private static final int NEW_ORD_TYPE_INDEX = 2;
+    private static final int NEW_SIDE_INDEX = 3;
+    private static final int NEW_QTY_TYPE_INDEX = 4;
+    private static final int NEW_QTY_INDEX = 5;
+    private static final int NEW_PRICE_INDEX = 6;
+    
+    private static final int STATUS_CL_ORD_ID_INDEX = 1;
+    private static final int STATUS_ORDER_ID_INDEX = 2;
+    private static final int STATUS_SIDE_INDEX = 3;
+    private static final int STATUS_SYMBOL_INDEX = 4;
+    
+    private static final int CANCEL_CL_ORD_ID_INDEX = 1;
     
     private final PrimeFixApplication application;
 
@@ -38,67 +57,67 @@ public class CommandHandler {
 
     public void handleNewOrder(String[] parts) {
         if (parts.length < 6) {
-            System.out.println("error: insufficient arguments");
-            System.out.println("usage: new <symbol> <MARKET|LIMIT|VWAP> <BUY|SELL> <BASE|QUOTE> <qty> [price] [start_time] [participation_rate] [expire_time]");
+            logger.error("error: insufficient arguments");
+            logger.info("usage: new <symbol> <MARKET|LIMIT|VWAP> <BUY|SELL> <BASE|QUOTE> <qty> [price] [start_time] [participation_rate] [expire_time]");
             return;
         }
 
-        String symbol = parts[1];
-        String ordType = parts[2].toUpperCase();
-        String side = parts[3].toUpperCase();
-        String qtyType = parts[4].toUpperCase();
-        String qty = parts[5];
-        String price = null;
+        String symbol = parts[NEW_SYMBOL_INDEX],
+               ordType = parts[NEW_ORD_TYPE_INDEX].toUpperCase(),
+               side = parts[NEW_SIDE_INDEX].toUpperCase(),
+               qtyType = parts[NEW_QTY_TYPE_INDEX].toUpperCase(),
+               qty = parts[NEW_QTY_INDEX],
+               price = null;
 
         if (!FixConstants.SIDE_BUY.equals(side) && !FixConstants.SIDE_SELL.equals(side)) {
-            System.out.println("error: side must be BUY or SELL");
+            logger.error("error: side must be BUY or SELL");
             return;
         }
 
         if (!FixConstants.QTY_TYPE_BASE.equals(qtyType) && !FixConstants.QTY_TYPE_QUOTE.equals(qtyType)) {
-            System.out.println("error: quantity type must be BASE or QUOTE");
+            logger.error("error: quantity type must be BASE or QUOTE");
             return;
         }
 
         if (!FixUtils.isValidNumber(qty)) {
-            System.out.println("error: qty must be a valid number");
+            logger.error("error: qty must be a valid number");
             return;
         }
 
         switch (ordType) {
             case FixConstants.ORD_TYPE_MARKET:
                 if (parts.length > 6) {
-                    System.out.println("error: MARKET orders should not include a price");
+                    logger.error("error: MARKET orders should not include a price");
                     return;
                 }
                 break;
                 
             case FixConstants.ORD_TYPE_LIMIT:
                 if (parts.length < 7) {
-                    System.out.println("error: price must be specified for LIMIT orders");
+                    logger.error("error: price must be specified for LIMIT orders");
                     return;
                 }
-                price = parts[6];
+                price = parts[NEW_PRICE_INDEX];
                 if (!FixUtils.isValidNumber(price)) {
-                    System.out.println("error: price must be a valid number");
+                    logger.error("error: price must be a valid number");
                     return;
                 }
                 break;
                 
             case FixConstants.ORD_TYPE_VWAP:
                 if (parts.length < 7) {
-                    System.out.println("error: price must be specified for VWAP orders");
+                    logger.error("error: price must be specified for VWAP orders");
                     return;
                 }
-                price = parts[6];
+                price = parts[NEW_PRICE_INDEX];
                 if (!FixUtils.isValidNumber(price)) {
-                    System.out.println("error: price must be a valid number");
+                    logger.error("error: price must be a valid number");
                     return;
                 }
                 break;
                 
             default:
-                System.out.println("error: order type must be MARKET, LIMIT, or VWAP");
+                logger.error("error: order type must be MARKET, LIMIT, or VWAP");
                 return;
         }
 
@@ -119,25 +138,25 @@ public class CommandHandler {
             if (application.getSessionId() != null) {
                 Session.sendToTarget(message, application.getSessionId());
             } else {
-                System.out.println("error: no active session");
+                logger.error("error: no active session");
             }
         } catch (Exception e) {
-            System.out.printf("Error building order: %s%n", e.getMessage());
+            logger.error("Error building order: {}", e.getMessage());
         }
     }
 
     public void handleOrderStatus(String[] parts) {
         if (parts.length < 2) {
-            System.out.println("usage: status <ClOrdId> [OrderId] [Side] [Symbol]");
+            logger.info("usage: status <ClOrdId> [OrderId] [Side] [Symbol]");
             return;
         }
 
-        String clOrdId = parts[1];
-        String orderId = parts.length > 2 ? parts[2] : "";
-        String side = parts.length > 3 ? parts[3] : "";
-        String symbol = parts.length > 4 ? parts[4] : "";
+        String clOrdId = parts[STATUS_CL_ORD_ID_INDEX],
+               orderId = parts.length > STATUS_ORDER_ID_INDEX ? parts[STATUS_ORDER_ID_INDEX] : "",
+               side = parts.length > STATUS_SIDE_INDEX ? parts[STATUS_SIDE_INDEX] : "",
+               symbol = parts.length > STATUS_SYMBOL_INDEX ? parts[STATUS_SYMBOL_INDEX] : "";
 
-        ConcurrentHashMap<String, OrderInfo> orders = application.getOrders();
+        HashMap<String, OrderInfo> orders = application.getOrders();
         application.getOrdersLock().readLock().lock();
         try {
             OrderInfo cached = orders.get(clOrdId);
@@ -157,7 +176,7 @@ public class CommandHandler {
         }
 
         if (orderId.isEmpty() || side.isEmpty() || symbol.isEmpty()) {
-            System.out.println("need OrderId, Side, and Symbol (not cached)");
+            logger.info("need OrderId, Side, and Symbol (not cached)");
             return;
         }
 
@@ -171,22 +190,22 @@ public class CommandHandler {
             if (application.getSessionId() != null) {
                 Session.sendToTarget(message, application.getSessionId());
             } else {
-                System.out.println("error: no active session");
+                logger.error("error: no active session");
             }
         } catch (Exception e) {
-            System.out.printf("Error building status request: %s%n", e.getMessage());
+            logger.error("Error building status request: {}", e.getMessage());
         }
     }
 
     public void handleOrderCancel(String[] parts) {
         if (parts.length < 2) {
-            System.out.println("usage: cancel <ClOrdId>");
+            logger.info("usage: cancel <ClOrdId>");
             return;
         }
 
-        String clOrdId = parts[1];
+        String clOrdId = parts[CANCEL_CL_ORD_ID_INDEX];
         
-        ConcurrentHashMap<String, OrderInfo> orders = application.getOrders();
+        HashMap<String, OrderInfo> orders = application.getOrders();
         application.getOrdersLock().readLock().lock();
         OrderInfo orderInfo;
         try {
@@ -196,7 +215,7 @@ public class CommandHandler {
         }
 
         if (orderInfo == null) {
-            System.out.println("unknown ClOrdId (not in cache)");
+            logger.error("unknown ClOrdId (not in cache)");
             return;
         }
 
@@ -211,25 +230,25 @@ public class CommandHandler {
             if (application.getSessionId() != null) {
                 Session.sendToTarget(message, application.getSessionId());
             } else {
-                System.out.println("error: no active session");
+                logger.error("error: no active session");
             }
         } catch (Exception e) {
-            System.out.printf("Error building cancel request: %s%n", e.getMessage());
+            logger.error("Error building cancel request: {}", e.getMessage());
         }
     }
 
     public void handleListOrders() {
-        ConcurrentHashMap<String, OrderInfo> orders = application.getOrders();
+        HashMap<String, OrderInfo> orders = application.getOrders();
         application.getOrdersLock().readLock().lock();
         try {
             if (orders.isEmpty()) {
-                System.out.println("(no cached orders)");
+                logger.info("(no cached orders)");
                 return;
             }
 
             for (OrderInfo order : orders.values()) {
                 String qtyDisplay = order.getQuantity() + (order.getQuantityType() != null ? " " + order.getQuantityType() : "");
-                System.out.printf("%-20s → %s (%s %s %s)%n",
+                logger.info("Order: {} → {} ({} {} {})",
                     order.getClOrdId(),
                     order.getOrderId(),
                     order.getSide(),
@@ -242,11 +261,11 @@ public class CommandHandler {
     }
 
     public void handleVersion() {
-        System.out.println(VersionInfo.getFullVersion());
+        logger.info("Java FIX Client for Coinbase Prime v0.1.0");
     }
 
     public void handleUnknownCommand(String command) {
-        System.out.println("unknown command: " + command);
-        System.out.println("Commands: new, status, cancel, list, version, exit");
+        logger.error("unknown command: {}", command);
+        logger.info("Commands: new, status, cancel, list, version, exit");
     }
 }

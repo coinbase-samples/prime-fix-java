@@ -71,7 +71,7 @@ mvn exec:java -Dexec.mainClass="com.coinbase.prime.fix.Main"
 
 Or with the compiled JAR:
 ```bash
-java -jar target/prime-fix-java-1.0.0.jar
+java -jar target/prime-fix-java-0.1.0.jar
 ```
 
 On successful FIX Logon, you'll see:

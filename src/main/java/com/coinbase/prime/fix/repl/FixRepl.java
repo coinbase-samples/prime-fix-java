@@ -47,7 +47,7 @@ public class FixRepl {
         
         while (running) {
             try {
-                System.out.print(PROMPT);
+                logger.info(PROMPT);
                 String line = reader.readLine();
                 
                 if (line == null) {
@@ -61,7 +61,7 @@ public class FixRepl {
                 break;
             } catch (Exception e) {
                 logger.error("Error processing command", e);
-                System.out.println("Error: " + e.getMessage());
+                logger.error("Error: {}", e.getMessage());
             }
         }
         
@@ -126,7 +126,7 @@ public class FixRepl {
     }
 
     private void showHelp() {
-        System.out.println("""
+        logger.info("""
                 Available commands:
                   new <symbol> <MARKET|LIMIT|VWAP> <BUY|SELL> <BASE|QUOTE> <qty> [price] [start_time] [participation_rate] [expire_time]
                       Create a new order

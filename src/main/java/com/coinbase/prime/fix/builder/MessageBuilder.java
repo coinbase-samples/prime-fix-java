@@ -47,7 +47,7 @@ public final class MessageBuilder {
         
         Message message = new Message();
         
-        message.getHeader().setField(new MsgType(FixConstants.MSG_TYPE_NEW));
+        message.getHeader().setField(new MsgType(MsgType.ORDER_SINGLE));
         message.getHeader().setField(new SenderCompID(senderCompId));
         message.getHeader().setField(new TargetCompID(targetCompId));
         message.getHeader().setField(new SendingTime());
@@ -66,46 +66,46 @@ public final class MessageBuilder {
         }
 
         if (FixConstants.ORD_TYPE_LIMIT.equalsIgnoreCase(ordType)) {
-            message.setField(new OrdType(FixConstants.ORD_TYPE_LIMIT_FIX));
-            message.setField(new TimeInForce(FixConstants.TIME_IN_FORCE_GTC));
+            message.setField(new OrdType(OrdType.LIMIT));
+            message.setField(new TimeInForce(TimeInForce.GOOD_TILL_CANCEL));
             message.setField(new Price(Double.parseDouble(price)));
-            message.setField(new StringField(FixConstants.TAG_TARGET_STRATEGY, FixConstants.TARGET_STRATEGY_LIMIT));
+            message.setField(new StringField(TargetStrategy.FIELD, FixConstants.TARGET_STRATEGY_LIMIT));
             
         } else if (FixConstants.ORD_TYPE_VWAP.equalsIgnoreCase(ordType)) {
-            message.setField(new OrdType(FixConstants.ORD_TYPE_VWAP_FIX));
-            message.setField(new TimeInForce(FixConstants.TIME_IN_FORCE_GTD));
+            message.setField(new OrdType(OrdType.LIMIT));
+            message.setField(new TimeInForce(TimeInForce.GOOD_TILL_DATE));
             message.setField(new Price(Double.parseDouble(price)));
-            message.setField(new StringField(FixConstants.TAG_TARGET_STRATEGY, FixConstants.TARGET_STRATEGY_VWAP));
+            message.setField(new StringField(TargetStrategy.FIELD, FixConstants.TARGET_STRATEGY_VWAP));
 
             if (vwapParams.length > 0 && !vwapParams[0].isEmpty()) {
                 String startTimeStr = parseTimeParameter(vwapParams[0]);
-                message.setField(new StringField(FixConstants.TAG_START_TIME, startTimeStr));
+                message.setField(new StringField(EffectiveTime.FIELD, startTimeStr));
             }
 
-            boolean hasParticipationRate = vwapParams.length > 1 && !vwapParams[1].isEmpty();
-            boolean hasExpireTime = vwapParams.length > 2 && !vwapParams[2].isEmpty();
+            boolean hasParticipationRate = vwapParams.length > 1 && !vwapParams[1].isEmpty(),
+                    hasExpireTime = vwapParams.length > 2 && !vwapParams[2].isEmpty();
 
             if (hasParticipationRate) {
-                message.setField(new StringField(FixConstants.TAG_PARTICIPATION_RATE, vwapParams[1]));
+                message.setField(new StringField(ParticipationRate.FIELD, vwapParams[1]));
             }
             
             if (hasExpireTime) {
                 String expireTimeStr = parseTimeParameter(vwapParams[2]);
-                message.setField(new StringField(FixConstants.TAG_EXPIRE_TIME, expireTimeStr));
+                message.setField(new StringField(ExpireTime.FIELD, expireTimeStr));
             } else {
                 throw new IllegalArgumentException("Expire time is required for VWAP orders");
             }
             
         } else { // Market order
-            message.setField(new OrdType(FixConstants.ORD_TYPE_MARKET_FIX));
-            message.setField(new TimeInForce(FixConstants.TIME_IN_FORCE_IOC));
-            message.setField(new StringField(FixConstants.TAG_TARGET_STRATEGY, FixConstants.TARGET_STRATEGY_MARKET));
+            message.setField(new OrdType(OrdType.MARKET));
+            message.setField(new TimeInForce(TimeInForce.IMMEDIATE_OR_CANCEL));
+            message.setField(new StringField(TargetStrategy.FIELD, FixConstants.TARGET_STRATEGY_MARKET));
         }
 
         if (FixConstants.SIDE_BUY.equalsIgnoreCase(side)) {
-            message.setField(new Side(FixConstants.SIDE_BUY_FIX));
+            message.setField(new Side(Side.BUY));
         } else {
-            message.setField(new Side(FixConstants.SIDE_SELL_FIX));
+            message.setField(new Side(Side.SELL));
         }
 
         return message;
@@ -116,7 +116,7 @@ public final class MessageBuilder {
                                                 String senderCompId, String targetCompId) {
         Message message = new Message();
         
-        message.getHeader().setField(new MsgType(FixConstants.MSG_TYPE_STATUS));
+        message.getHeader().setField(new MsgType(MsgType.ORDER_STATUS_REQUEST));
         message.getHeader().setField(new SenderCompID(senderCompId));
         message.getHeader().setField(new TargetCompID(targetCompId));
         message.getHeader().setField(new SendingTime());
@@ -133,7 +133,7 @@ public final class MessageBuilder {
                                                 String senderCompId, String targetCompId) {
         Message message = new Message();
         
-        message.getHeader().setField(new MsgType(FixConstants.MSG_TYPE_CANCEL));
+        message.getHeader().setField(new MsgType(MsgType.ORDER_CANCEL_REQUEST));
         message.getHeader().setField(new SenderCompID(senderCompId));
         message.getHeader().setField(new TargetCompID(targetCompId));
         message.getHeader().setField(new SendingTime());
@@ -153,9 +153,9 @@ public final class MessageBuilder {
         
         char sideChar;
         if (FixConstants.SIDE_BUY.equals(orderInfo.getSide())) {
-            sideChar = FixConstants.SIDE_BUY_FIX;
+            sideChar = Side.BUY;
         } else if (FixConstants.SIDE_SELL.equals(orderInfo.getSide())) {
-            sideChar = FixConstants.SIDE_SELL_FIX;
+            sideChar = Side.SELL;
         } else {
             sideChar = orderInfo.getSide().charAt(0);
         }
@@ -169,7 +169,7 @@ public final class MessageBuilder {
                                 String apiSecret, String passphrase, String targetCompId, 
                                 String portfolioId) {
         
-        String signature = FixUtils.sign(timestamp, FixConstants.MSG_TYPE_LOGON, "1", 
+        String signature = FixUtils.sign(timestamp, MsgType.LOGON, "1", 
                                        apiKey, targetCompId, passphrase, apiSecret);
 
         message.setField(new Account(portfolioId));

@@ -27,7 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class OrderCache {
     
@@ -43,7 +42,7 @@ public class OrderCache {
     /**
      * Save orders to JSON file
      */
-    public void saveOrders(ConcurrentHashMap<String, OrderInfo> orders) {
+    public void saveOrders(HashMap<String, OrderInfo> orders) {
         try {
             objectMapper.writerWithDefaultPrettyPrinter()
                        .writeValue(new File(ORDER_FILE), orders);
@@ -55,7 +54,7 @@ public class OrderCache {
     /**
      * Load orders from JSON file
      */
-    public void loadOrders(ConcurrentHashMap<String, OrderInfo> orders) throws IOException {
+    public void loadOrders(HashMap<String, OrderInfo> orders) throws IOException {
         File file = new File(ORDER_FILE);
         if (!file.exists()) {
             logger.info("Orders file does not exist, starting with empty cache");

@@ -16,6 +16,8 @@
 
 package com.coinbase.prime.fix.session;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import quickfix.*;
 
 public class RawLogFactory implements LogFactory {
@@ -30,6 +32,7 @@ public class RawLogFactory implements LogFactory {
 
     public static class RawLog implements Log {
         
+        private static final Logger logger = LoggerFactory.getLogger(RawLog.class);
         private final SessionID sessionID;
 
         public RawLog() {
@@ -42,18 +45,18 @@ public class RawLogFactory implements LogFactory {
 
         @Override
         public void onIncoming(String msg) {
-            System.out.printf("INCOMING: %s%n", msg);
+            logger.info("INCOMING: {}", msg);
         }
 
         @Override
         public void onOutgoing(String msg) {
-            System.out.printf("OUTGOING: %s%n", msg);
+            logger.info("OUTGOING: {}", msg);
         }
 
         @Override
         public void onEvent(String text) {
             if (!text.contains("Sending") && !text.contains("Received")) {
-                System.out.printf("Event: %s%n", text);
+                logger.info("Event: {}", text);
             }
         }
 

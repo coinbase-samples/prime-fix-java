@@ -23,13 +23,12 @@ import com.coinbase.prime.fix.utils.FixUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import quickfix.*;
-import quickfix.field.MsgType;
-import quickfix.field.SendingTime;
+import quickfix.field.*;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashMap;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -51,7 +50,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
     private final String portfolioId;
 
     private SessionID sessionId;
-    private final ConcurrentHashMap<String, OrderInfo> orders;
+    private final HashMap<String, OrderInfo> orders;
     private final ReadWriteLock ordersLock;
     private final OrderCache orderCache;
 
@@ -65,7 +64,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
         this.targetCompId = config.getTargetCompId();
         this.portfolioId = config.getPortfolioId();
         
-        this.orders = new ConcurrentHashMap<>();
+        this.orders = new HashMap<>();
         this.ordersLock = new ReentrantReadWriteLock();
         this.orderCache = new OrderCache();
     }
@@ -88,7 +87,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
             logger.warn("Failed to load order cache: {}", e.getMessage());
         }
         
-        System.out.println("Commands: new, status, cancel, list, version, exit");
+        logger.info("Commands: new, status, cancel, list, version, exit");
     }
 
     @Override
@@ -105,7 +104,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
     public void toAdmin(Message message, SessionID sessionId) {
         try {
             String msgType = message.getHeader().getString(MsgType.FIELD);
-            if (FixConstants.MSG_TYPE_LOGON.equals(msgType)) {
+            if (MsgType.LOGON.equals(msgType)) {
                 String timestamp = message.getHeader().getString(SendingTime.FIELD);
                 MessageBuilder.buildLogon(message, timestamp, apiKey, apiSecret, 
                                         passphrase, targetCompId, portfolioId);
@@ -120,19 +119,19 @@ public class PrimeFixApplication implements Application, AutoCloseable {
         try {
             String msgType = message.getHeader().getString(MsgType.FIELD);
             
-            if (FixConstants.MSG_TYPE_NEW.equals(msgType)) {
-                String clOrdId = FixUtils.getString(message, FixConstants.TAG_CL_ORD_ID);
-                String symbol = FixUtils.getString(message, FixConstants.TAG_SYMBOL);
-                String sideValue = FixUtils.getString(message, FixConstants.TAG_SIDE);
-                String quantity = "";
-                String quantityType = "";
+            if (MsgType.ORDER_SINGLE.equals(msgType)) {
+                String clOrdId = FixUtils.getString(message, ClOrdID.FIELD),
+                       symbol = FixUtils.getString(message, Symbol.FIELD),
+                       sideValue = FixUtils.getString(message, Side.FIELD),
+                       quantity = "",
+                       quantityType = "";
                 
                 try {
-                    quantity = String.valueOf(message.getDecimal(FixConstants.TAG_ORDER_QTY));
+                    quantity = String.valueOf(message.getDecimal(OrderQty.FIELD));
                     quantityType = FixConstants.QTY_TYPE_BASE;
                 } catch (Exception e) {
                     try {
-                        quantity = String.valueOf(message.getDecimal(FixConstants.TAG_CASH_ORDER_QTY));
+                        quantity = String.valueOf(message.getDecimal(CashOrderQty.FIELD));
                         quantityType = FixConstants.QTY_TYPE_QUOTE;
                     } catch (Exception e2) {
                         quantity = "0";
@@ -140,14 +139,14 @@ public class PrimeFixApplication implements Application, AutoCloseable {
                     }
                 }
 
-                String limitPrice = "";
-                String orderType = FixConstants.ORD_TYPE_MARKET;
+                String limitPrice = "",
+                       orderType = FixConstants.ORD_TYPE_MARKET;
                 try {
-                    limitPrice = String.valueOf(message.getDecimal(FixConstants.TAG_PRICE));
+                    limitPrice = String.valueOf(message.getDecimal(Price.FIELD));
                     orderType = FixConstants.ORD_TYPE_LIMIT;
                 } catch (Exception e) {
                     try {
-                        String strategy = FixUtils.getString(message, FixConstants.TAG_TARGET_STRATEGY);
+                        String strategy = FixUtils.getString(message, TargetStrategy.FIELD);
                         if (FixConstants.TARGET_STRATEGY_VWAP.equals(strategy)) {
                             orderType = FixConstants.ORD_TYPE_VWAP;
                         }
@@ -177,7 +176,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
     public void fromApp(Message message, SessionID sessionId) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, UnsupportedMessageType {
         try {
             String msgType = message.getHeader().getString(MsgType.FIELD);
-            if (FixConstants.MSG_TYPE_EXEC_REPORT.equals(msgType)) {
+            if (MsgType.EXECUTION_REPORT.equals(msgType)) {
                 handleExecutionReport(message);
             }
         } catch (Exception e) {
@@ -186,14 +185,14 @@ public class PrimeFixApplication implements Application, AutoCloseable {
     }
 
     private void handleExecutionReport(Message message) {
-        String clOrdId = FixUtils.getString(message, FixConstants.TAG_CL_ORD_ID);
+        String clOrdId = FixUtils.getString(message, ClOrdID.FIELD);
         
         if (clOrdId == null || clOrdId.isEmpty()) {
             logger.warn("Ignoring execution report with missing ClOrdId");
             return;
         }
         
-        String orderId = FixUtils.getString(message, FixConstants.TAG_ORDER_ID);
+        String orderId = FixUtils.getString(message, OrderID.FIELD);
 
         ordersLock.writeLock().lock();
         try {
@@ -207,14 +206,14 @@ public class PrimeFixApplication implements Application, AutoCloseable {
                 OrderInfo orderInfo = new OrderInfo();
                 orderInfo.setClOrdId(clOrdId);
                 orderInfo.setOrderId(orderId);
-                orderInfo.setSide(FixUtils.getString(message, FixConstants.TAG_SIDE));
-                orderInfo.setSymbol(FixUtils.getString(message, FixConstants.TAG_SYMBOL));
-                orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_ORDER_QTY));
-                orderInfo.setLimitPrice(FixUtils.getString(message, FixConstants.TAG_PRICE));
+                orderInfo.setSide(FixUtils.getString(message, Side.FIELD));
+                orderInfo.setSymbol(FixUtils.getString(message, Symbol.FIELD));
+                orderInfo.setQuantity(FixUtils.getString(message, OrderQty.FIELD));
+                orderInfo.setLimitPrice(FixUtils.getString(message, Price.FIELD));
 
                 // If OrderQty is empty, try CashOrderQty and set quantityType
                 if (orderInfo.getQuantity() == null || orderInfo.getQuantity().isEmpty()) {
-                    orderInfo.setQuantity(FixUtils.getString(message, FixConstants.TAG_CASH_ORDER_QTY));
+                    orderInfo.setQuantity(FixUtils.getString(message, CashOrderQty.FIELD));
                     orderInfo.setQuantityType(FixConstants.QTY_TYPE_QUOTE);
                 } else {
                     orderInfo.setQuantityType(FixConstants.QTY_TYPE_BASE);
@@ -235,7 +234,7 @@ public class PrimeFixApplication implements Application, AutoCloseable {
         return sessionId;
     }
 
-    public ConcurrentHashMap<String, OrderInfo> getOrders() {
+    public HashMap<String, OrderInfo> getOrders() {
         return orders;
     }
 

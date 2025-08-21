@@ -22,7 +22,6 @@ import com.coinbase.prime.fix.repl.FixRepl;
 import com.coinbase.prime.fix.session.PrimeFixApplication;
 import com.coinbase.prime.fix.session.RawLogFactory;
 import com.coinbase.prime.fix.utils.SettingsLoader;
-import com.coinbase.prime.fix.utils.VersionInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import quickfix.*;
@@ -35,8 +34,7 @@ public class Main {
     private static final String DEFAULT_CONFIG_FILE = "fix.cfg";
 
     public static void main(String[] args) {
-        System.out.println(VersionInfo.getFullVersion());
-        System.out.println();
+        logger.info("Java FIX Client for Coinbase Prime");
 
         try {
             PrimeFixConfig config = PrimeFixConfig.fromEnvironment();
@@ -44,12 +42,12 @@ public class Main {
             SessionSettings settings = SettingsLoader.loadSettings(configFile);
 
             try (PrimeFixApplication application = new PrimeFixApplication(config)) {
-                MessageStoreFactory storeFactory = new FileStoreFactory(settings);
-                LogFactory logFactory = new RawLogFactory();
-                MessageFactory messageFactory = new DefaultMessageFactory();
-
                 Initiator initiator = new SocketInitiator(
-                        application, storeFactory, settings, logFactory, messageFactory
+                        application,
+                        new FileStoreFactory(settings),
+                        settings,
+                        new RawLogFactory(),
+                        new DefaultMessageFactory()
                 );
 
                 logger.info("Starting FIX initiator");
@@ -63,7 +61,7 @@ public class Main {
                     initiator.stop();
                 }));
 
-                System.out.println("Waiting for FIX connection...");
+                logger.info("Waiting for FIX connection...");
 
                 boolean connected = false;
                 int attempts = 0;
@@ -79,26 +77,26 @@ public class Main {
                     if (application.getSessionId() != null) {
                         Session session = Session.lookupSession(application.getSessionId());
                         if (session != null && session.isLoggedOn()) {
-                            System.out.println("Connected and logged on to Coinbase Prime");
-                            System.out.println("Session ID: " + application.getSessionId());
+                            logger.info("Connected and logged on to Coinbase Prime");
+                            logger.info("Session ID: {}", application.getSessionId());
                             connected = true;
                             break;
                         } else {
-                            System.out.printf("Attempt %d/%d: Session exists but not logged on yet...%n", 
+                            logger.info("Attempt {}/{}: Session exists but not logged on yet...", 
                                             attempts, FixConstants.MAX_CONNECTION_ATTEMPTS);
                         }
                     } else {
-                        System.out.printf("Attempt %d/%d: No session yet...%n", 
+                        logger.info("Attempt {}/{}: No session yet...", 
                                         attempts, FixConstants.MAX_CONNECTION_ATTEMPTS);
                     }
                 }
 
                 if (!connected) {
-                    System.out.printf("Connection failed after %d seconds%n", FixConstants.CONNECTION_TIMEOUT_SECONDS);
+                    logger.error("Connection failed after {} seconds", FixConstants.CONNECTION_TIMEOUT_SECONDS);
                     System.exit(1);
                 }
 
-                System.out.println("Connection verified! Starting interactive REPL...");
+                logger.info("Connection verified! Starting interactive REPL...");
                 repl.start();
 
                 initiator.stop();

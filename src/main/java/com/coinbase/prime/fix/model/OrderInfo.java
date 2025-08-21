@@ -17,42 +17,20 @@
 package com.coinbase.prime.fix.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class OrderInfo {
     
-    @JsonProperty("clOrdId")
     private String clOrdId;
-    
-    @JsonProperty("orderId")
     private String orderId;
-    
-    @JsonProperty("side")
     private String side;
-    
-    @JsonProperty("symbol")
     private String symbol;
-    
-    @JsonProperty("quantity")
     private String quantity;
-    
-    @JsonProperty("limitPrice")
     private String limitPrice;
-    
-    @JsonProperty("quantityType")
     private String quantityType;
-    
-    @JsonProperty("orderType")
     private String orderType;
-    
-    @JsonProperty("startTime")
     private String startTime;
-    
-    @JsonProperty("expireTime")
     private String expireTime;
-    
-    @JsonProperty("participationRate")
     private String participationRate;
 
     public OrderInfo() {
