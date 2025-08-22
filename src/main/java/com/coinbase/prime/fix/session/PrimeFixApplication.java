@@ -97,7 +97,6 @@ public class PrimeFixApplication implements Application, AutoCloseable {
 
     @Override
     public void fromAdmin(Message message, SessionID sessionId) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, RejectLogon {
-        // Handle administrative messages - keep this simple to avoid auth issues
     }
 
     @Override
@@ -203,21 +202,27 @@ public class PrimeFixApplication implements Application, AutoCloseable {
                 orderCache.saveOrders(orders);
                 logger.info("⇡ updated OrderId for {} -> {}", clOrdId, orderId);
             } else if (existing == null) {
-                OrderInfo orderInfo = new OrderInfo();
-                orderInfo.setClOrdId(clOrdId);
-                orderInfo.setOrderId(orderId);
-                orderInfo.setSide(FixUtils.getString(message, Side.FIELD));
-                orderInfo.setSymbol(FixUtils.getString(message, Symbol.FIELD));
-                orderInfo.setQuantity(FixUtils.getString(message, OrderQty.FIELD));
-                orderInfo.setLimitPrice(FixUtils.getString(message, Price.FIELD));
-
-                // If OrderQty is empty, try CashOrderQty and set quantityType
-                if (orderInfo.getQuantity() == null || orderInfo.getQuantity().isEmpty()) {
-                    orderInfo.setQuantity(FixUtils.getString(message, CashOrderQty.FIELD));
-                    orderInfo.setQuantityType(FixConstants.QTY_TYPE_QUOTE);
+                String orderQty = FixUtils.getString(message, OrderQty.FIELD);
+                String quantity;
+                String quantityType;
+                if (orderQty == null || orderQty.isEmpty()) {
+                    quantity = FixUtils.getString(message, CashOrderQty.FIELD);
+                    quantityType = FixConstants.QTY_TYPE_QUOTE;
                 } else {
-                    orderInfo.setQuantityType(FixConstants.QTY_TYPE_BASE);
+                    quantity = orderQty;
+                    quantityType = FixConstants.QTY_TYPE_BASE;
                 }
+
+                OrderInfo orderInfo = new OrderInfo(
+                    clOrdId,
+                    orderId,
+                    FixUtils.getString(message, Side.FIELD),
+                    FixUtils.getString(message, Symbol.FIELD),
+                    quantity,
+                    FixUtils.getString(message, Price.FIELD),
+                    quantityType,
+                    FixUtils.getString(message, OrdType.FIELD)
+                );
 
                 orders.put(clOrdId, orderInfo);
                 orderCache.saveOrders(orders);

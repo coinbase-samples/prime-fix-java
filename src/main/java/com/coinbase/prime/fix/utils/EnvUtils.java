@@ -22,14 +22,16 @@ public final class EnvUtils {
         String value = System.getenv(name);
         if (value == null || value.trim().isEmpty()) {
             System.err.printf("Error: Required environment variable %s is not set%n", name);
-            System.err.println("Required environment variables:");
-            System.err.println("  ACCESS_KEY - Your API access key");
-            System.err.println("  SIGNING_KEY - Your API secret key");
-            System.err.println("  PASSPHRASE - Your API passphrase");
-            System.err.println("  SVC_ACCOUNT_ID - Your service account ID");
-            System.err.println("  PORTFOLIO_ID - Your portfolio ID");
-            System.err.println("Optional environment variables:");
-            System.err.println("  TARGET_COMP_ID - Target company ID (default: COIN)");
+            System.err.print("""
+                Required environment variables:
+                  PRIME_ACCESS_KEY - Your API access key
+                  PRIME_SIGNING_KEY - Your API secret key
+                  PRIME_PASSPHRASE - Your API passphrase
+                  PRIME_SVC_ACCOUNT_ID - Your service account ID
+                  PRIME_PORTFOLIO_ID - Your portfolio ID
+                Optional environment variables:
+                  PRIME_TARGET_COMP_ID - Target company ID (default: COIN)
+                """);
             System.exit(1);
         }
         return value.trim();

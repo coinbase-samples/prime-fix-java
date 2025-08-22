@@ -16,6 +16,7 @@
 
 package com.coinbase.prime.fix.model;
 
+import com.coinbase.prime.fix.constants.FixConstants;
 import com.coinbase.prime.fix.utils.EnvUtils;
 
 public class PrimeFixConfig {
@@ -38,12 +39,12 @@ public class PrimeFixConfig {
     }
 
     public static PrimeFixConfig fromEnvironment() {
-        String accessKey = EnvUtils.getRequiredEnv("ACCESS_KEY"),
-               signingKey = EnvUtils.getRequiredEnv("SIGNING_KEY"),
-               passphrase = EnvUtils.getRequiredEnv("PASSPHRASE"),
-               svcAccountId = EnvUtils.getRequiredEnv("SVC_ACCOUNT_ID"),
-               targetCompId = EnvUtils.getEnvOrDefault("TARGET_COMP_ID", "COIN"),
-               portfolioId = EnvUtils.getRequiredEnv("PORTFOLIO_ID");
+        String accessKey = EnvUtils.getRequiredEnv("PRIME_ACCESS_KEY"),
+               signingKey = EnvUtils.getRequiredEnv("PRIME_SIGNING_KEY"),
+               passphrase = EnvUtils.getRequiredEnv("PRIME_PASSPHRASE"),
+               svcAccountId = EnvUtils.getRequiredEnv("PRIME_SVC_ACCOUNT_ID"),
+               targetCompId = EnvUtils.getEnvOrDefault("PRIME_TARGET_COMP_ID", FixConstants.DEFAULT_TARGET_COMP_ID),
+               portfolioId = EnvUtils.getRequiredEnv("PRIME_PORTFOLIO_ID");
 
         return new PrimeFixConfig(accessKey, signingKey, passphrase,
                                  svcAccountId, targetCompId, portfolioId);
@@ -51,19 +52,19 @@ public class PrimeFixConfig {
 
     public void validate() {
         if (accessKey == null || accessKey.trim().isEmpty()) {
-            throw new IllegalArgumentException("ACCESS_KEY is required");
+            throw new IllegalArgumentException("PRIME_ACCESS_KEY is required");
         }
         if (signingKey == null || signingKey.trim().isEmpty()) {
-            throw new IllegalArgumentException("SIGNING_KEY is required");
+            throw new IllegalArgumentException("PRIME_SIGNING_KEY is required");
         }
         if (passphrase == null || passphrase.trim().isEmpty()) {
-            throw new IllegalArgumentException("PASSPHRASE is required");
+            throw new IllegalArgumentException("PRIME_PASSPHRASE is required");
         }
         if (svcAccountId == null || svcAccountId.trim().isEmpty()) {
-            throw new IllegalArgumentException("SVC_ACCOUNT_ID is required");
+            throw new IllegalArgumentException("PRIME_SVC_ACCOUNT_ID is required");
         }
         if (portfolioId == null || portfolioId.trim().isEmpty()) {
-            throw new IllegalArgumentException("PORTFOLIO_ID is required");
+            throw new IllegalArgumentException("PRIME_PORTFOLIO_ID is required");
         }
     }
 
